@@ -32,7 +32,7 @@ docker run --rm -i -e BASE_URL=http://host.docker.internal:3000 grafana/k6 run -
 ```
 
 ## Статус проверки
-Проверено: тесты API (5) и web (4), `tsc`, `vite build`, e2e Playwright (3 сценария, 10 прогонов подряд зелёные), OpenAPI проходит lint, `docker compose up --build` целиком, зелёный CI на GitHub, загрузка правил и целей Prometheus, учение `FAULT_ERROR_RATE=0.3` + k6 → сработал `ErrorBudgetFastBurn`, дашборд Grafana подхватывается автоматически. Схема `k8s/api.yaml` валидна по `kubeconform`.
+Проверено: тесты API (5) и web (4), `tsc`, `vite build`, e2e Playwright (3 сценария, 10 прогонов подряд зелёные), OpenAPI проходит lint, `docker compose up --build` целиком, зелёный CI на GitHub, загрузка правил и целей Prometheus, учения: `FAULT_ERROR_RATE=0.3` + k6 → `ErrorBudgetFastBurn` (≈3 мин), `FAULT_LATENCY_MS=700` + k6 → `HighLatencyP95` (≈6 мин), остановка API → `ApiDown` (≈65 с), `ErrorBudgetSlowBurn` остаётся активным долго из-за окна 6 ч (так и задумано), дашборд Grafana подхватывается автоматически. Схема `k8s/api.yaml` валидна по `kubeconform`.
 Не проверено: применение `k8s/api.yaml` к реальному кластеру (образ `ghcr.io/OWNER/REPO/api:TAG` — заглушка).
 
 ## Найденные баги (и чему они учат)
