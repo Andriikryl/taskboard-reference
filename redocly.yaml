@@ -1,0 +1,5 @@
+extends: [recommended]
+rules:
+  security-defined: off          # аутентификации в эталоне пока нет — её добавляют в модуле 11
+  no-server-example.com: off     # localhost — осознанно, это учебный проект
+  operation-4xx-response: off    # у GET /api/tasks и служебных эндпоинтов 4xx быть не может

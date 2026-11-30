@@ -36,3 +36,17 @@ test('создание задачи отправляет POST', async () => {
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
   expect(post?.[0]).toBe('/api/tasks');
 });
+
+test('удаление отправляет DELETE без content-type (регрессия: сервер отвечал 400)', async () => {
+  const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
+    init?.method === 'DELETE'
+      ? { ok: true, status: 204, json: async () => undefined }
+      : { ok: true, status: 200, json: async () => [{ id: '1', title: 'Удалить меня', done: false, createdAt: '' }] },
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  renderApp();
+  await userEvent.click(await screen.findByRole('button', { name: 'Удалить Удалить меня' }));
+  const del = fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE');
+  expect(del?.[0]).toBe('/api/tasks/1');
+  expect((del?.[1]?.headers as Record<string, string>)['content-type']).toBeUndefined();
+});

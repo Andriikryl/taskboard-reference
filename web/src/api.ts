@@ -7,7 +7,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...init?.headers },
+    // content-type только когда есть тело: DELETE без тела с этим заголовком Fastify отклоняет (400)
+    headers: { ...(init?.body ? { 'content-type': 'application/json' } : {}), ...init?.headers },
   });
   if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
   return res.status === 204 ? (undefined as T) : res.json();

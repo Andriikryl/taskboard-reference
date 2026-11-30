@@ -29,8 +29,38 @@ jobs:
       - run: npm run build
       - run: npm test
 
-  images:
+  e2e:
     needs: [api, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Поднять стек
+        run: docker compose up -d --build db api web
+      - name: Дождаться готовности API
+        run: timeout 60 sh -c 'until curl -sf localhost:3000/readyz; do sleep 2; done'
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npx playwright test
+        working-directory: e2e
+      - name: Логи стека при падении
+        if: failure()
+        run: docker compose logs --tail 100
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-traces, path: e2e/test-results }
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes @redocly/cli@latest lint docs/openapi.yaml
+
+  images:
+    needs: [api, web, e2e, contract]
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
     steps:

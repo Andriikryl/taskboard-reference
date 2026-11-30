@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: Taskboard API
+  version: 1.0.0
+  license: { name: MIT }
+  description: Контракт API сквозного проекта курса. Источник правды для фронта и бэка.
+servers:
+  - url: http://localhost:3000
+    description: docker compose
+tags:
+  - { name: tasks, description: Задачи пользователя }
+  - { name: ops, description: Служебные эндпоинты для проб и мониторинга }
+paths:
+  /api/tasks:
+    get:
+      tags: [tasks]
+      summary: Список задач (новые первыми, не более 500)
+      operationId: listTasks
+      responses:
+        '200':
+          description: Список задач
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        '500': { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [tasks]
+      summary: Создать задачу
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewTask' }
+            example: { title: Купить молоко }
+      responses:
+        '201':
+          description: Задача создана
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [tasks]
+      summary: Изменить задачу (название и/или статус)
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskPatch' }
+      responses:
+        '200':
+          description: Обновлённая задача
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    delete:
+      tags: [tasks]
+      summary: Удалить задачу
+      operationId: deleteTask
+      responses:
+        '204': { description: Удалена }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /healthz:
+    get:
+      tags: [ops]
+      summary: Liveness — процесс жив (не проверяет зависимости)
+      operationId: healthz
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [status], properties: { status: { type: string, enum: [ok] } } }
+  /readyz:
+    get:
+      tags: [ops]
+      summary: Readiness — зависимости (БД) доступны
+      operationId: readyz
+      responses:
+        '200':
+          description: Готов принимать трафик
+          content:
+            application/json:
+              schema: { type: object, required: [status], properties: { status: { type: string, enum: [ready] } } }
+        '503':
+          description: Зависимость недоступна
+          content:
+            application/json:
+              schema: { type: object, required: [status], properties: { status: { type: string, enum: [not_ready] } } }
+  /metrics:
+    get:
+      tags: [ops]
+      summary: Метрики в формате Prometheus
+      operationId: metrics
+      responses:
+        '200':
+          description: Текст в формате Prometheus exposition
+          content:
+            text/plain: { schema: { type: string } }
+components:
+  schemas:
+    Task:
+      type: object
+      required: [id, title, done, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        done: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    NewTask:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+    TaskPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        done: { type: boolean }
+    Error:
+      type: object
+      description: Ошибка. Для ошибок валидации Fastify добавляет statusCode, code и message.
+      properties:
+        error: { type: string, example: not_found }
+        message: { type: string }
+  responses:
+    ValidationError:
+      description: Невалидный запрос (пустой title, лишние поля, не UUID)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Задача не найдена
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: not_found }
+    ServerError:
+      description: Ошибка сервера — учитывается в SLI доступности
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }

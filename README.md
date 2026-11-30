@@ -6,6 +6,8 @@
 |---|---|
 | `api` | Fastify + Postgres, `/healthz`, `/readyz`, метрики Prometheus, fault injection, тесты |
 | `web` | React + TanStack Query, оптимистичные апдейты, тесты Vitest |
+| `docs/openapi.yaml` | Контракт API (линтится Redocly в CI) |
+| `e2e` | Playwright: сквозные сценарии против поднятого стека |
 | `docker-compose.yml` | web, api, Postgres, Prometheus, Grafana |
 | `ops` | SLO-алерты (burn rate), k6-нагрузка, Grafana (datasource и дашборд «Taskboard: сервис и SLO») |
 | `runbooks` | Runbook'и для алертов |
@@ -16,7 +18,8 @@
 ```bash
 cd api && npm ci && npm test            # in-memory, без БД
 cd ../web && npm ci && npm test && npm run build
-cd .. && docker compose up --build      # web :8080 · api :3000 · prometheus :9090 · grafana :3001
+cd .. && docker compose up --build -d   # web :8080 · api :3000 · prometheus :9090 · grafana :3001
+cd e2e && npm ci && npx playwright install chromium && npx playwright test   # e2e против стека
 ```
 
 ## Учения по надёжности
@@ -29,5 +32,9 @@ docker run --rm -i -e BASE_URL=http://host.docker.internal:3000 grafana/k6 run -
 ```
 
 ## Статус проверки
-Проверено: тесты API (5) и web (3), `tsc`, `vite build`, зелёный CI на GitHub, `docker compose up --build` целиком (web → nginx → API → Postgres, данные переживают рестарт, образ не от root), загрузка правил и целей Prometheus, учение с `FAULT_ERROR_RATE=0.3` + k6: сработал `ErrorBudgetFastBurn`, дашборд Grafana подхватывается автоматически, все его запросы возвращают данные.
-Не проверено: применение `k8s/api.yaml` к кластеру (в нём образ `ghcr.io/OWNER/REPO/api:TAG` — заглушка), закрытие алерта после восстановления, алерты `HighLatencyP95` и `ApiDown`.
+Проверено: тесты API (5) и web (4), `tsc`, `vite build`, e2e Playwright (3 сценария, 10 прогонов подряд зелёные), OpenAPI проходит lint, `docker compose up --build` целиком, зелёный CI на GitHub, загрузка правил и целей Prometheus, учение `FAULT_ERROR_RATE=0.3` + k6 → сработал `ErrorBudgetFastBurn`, дашборд Grafana подхватывается автоматически. Схема `k8s/api.yaml` валидна по `kubeconform`.
+Не проверено: применение `k8s/api.yaml` к реальному кластеру (образ `ghcr.io/OWNER/REPO/api:TAG` — заглушка).
+
+## Найденные баги (и чему они учат)
+- Fastify молча вырезал лишние поля запроса → отключено `removeAdditional`, тест «лишние поля → 400».
+- Фронт слал `content-type: application/json` в DELETE без тела → API отвечал 400, удаление не работало. Unit-тесты это пропустили, поймал e2e. См. модуль 5 курса.
